@@ -1,3 +1,5 @@
+> **現在作成中です。**
+
 # Apple Keyboard Remapper for Windows
 
 Apple製US配列Bluetoothキーボード向けのキー変換アプリです。Windows 11の日本語IMEを使う環境で、左右のCommandキーからかな／英数を切り替えられます。
