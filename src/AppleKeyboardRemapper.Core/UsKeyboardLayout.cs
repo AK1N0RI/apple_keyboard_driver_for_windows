@@ -43,4 +43,15 @@ public static class UsKeyboardLayout
         character = default;
         return false;
     }
+
+    public static bool TryGetJapanesePunctuation(char character, out char punctuation)
+    {
+        punctuation = character switch
+        {
+            ',' => '、',
+            '.' => '。',
+            _ => default
+        };
+        return punctuation != default;
+    }
 }

@@ -14,6 +14,8 @@ public partial class MainWindow : Window
 
     public ObservableCollection<KeyMappingRow> Mappings { get; } = [];
     public IReadOnlyList<KeyOption> KeyOptions { get; } = Enum.GetValues<KeyCode>()
+        .Select(code => code == KeyCode.LWin ? KeyCode.Windows : code)
+        .Distinct()
         .Select(code => new KeyOption(code, KeyLabel.For(code)))
         .OrderBy(option => option.Label, StringComparer.CurrentCulture)
         .ToArray();
@@ -140,8 +142,8 @@ internal static class KeyLabel
 {
     public static string For(KeyCode code) => code switch
     {
-        KeyCode.LWin => "左Command / 左Windows",
         KeyCode.RWin => "右Command / 右Windows",
+        KeyCode.Windows => "Windows",
         KeyCode.LAlt => "左Option / 左Alt",
         KeyCode.RAlt => "右Option / 右Alt",
         KeyCode.Kana => "かな (Kana)",

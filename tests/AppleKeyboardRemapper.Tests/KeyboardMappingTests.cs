@@ -59,6 +59,21 @@ public sealed class KeyboardMappingTests
     }
 
     [Fact]
+    public void GenericWindowsMappingAppliesToLeftAndRightWindowsKeys()
+    {
+        var mapping = new KeyboardMapping(
+        [
+            new KeyMapping(KeyCode.Windows, KeyCode.A),
+            new KeyMapping(KeyCode.RWin, KeyCode.B)
+        ]);
+
+        Assert.True(mapping.TryGetTarget(KeyCode.LWin, out var left));
+        Assert.Equal(KeyCode.A, left);
+        Assert.True(mapping.TryGetTarget(KeyCode.RWin, out var right));
+        Assert.Equal(KeyCode.B, right);
+    }
+
+    [Fact]
     public void DuplicateSourceKeysAreRejected()
     {
         var mappings = new[]
@@ -112,5 +127,21 @@ public sealed class KeyboardMappingTests
             0x1A, isExtended: true, isShiftPressed: false, out _));
         Assert.False(UsKeyboardLayout.TryGetCharacter(
             0x10, isExtended: false, isShiftPressed: false, out _));
+    }
+
+    [Theory]
+    [InlineData(',', '、')]
+    [InlineData('.', '。')]
+    [InlineData('a', '\0')]
+    public void UsKeyboardLayoutConvertsJapanesePunctuation(
+        char character,
+        char expected)
+    {
+        var converted = UsKeyboardLayout.TryGetJapanesePunctuation(character, out var punctuation);
+        Assert.Equal(expected != '\0', converted);
+        if (converted)
+        {
+            Assert.Equal(expected, punctuation);
+        }
     }
 }
