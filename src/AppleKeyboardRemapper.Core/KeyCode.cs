@@ -124,7 +124,8 @@ public enum KeyCode : ushort
     LeftBracket = 0xDB,
     Backslash = 0xDC,
     RightBracket = 0xDD,
-    Quote = 0xDE
+    Quote = 0xDE,
+    Oem102 = 0xE2
 }
 
 public static class KeyCodeCatalog

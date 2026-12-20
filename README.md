@@ -10,6 +10,8 @@ Apple製US配列Bluetoothキーボード向けのキー変換アプリです。W
 | --- | --- |
 | 左Command（左Windowsキー） | Kana（かな） |
 | 右Command（右Windowsキー） | IME OFF（英数） |
+| 左Option（左Altキー） | 左Windowsキー |
+| 右Option | Altキー（既定の動作） |
 
 変換先はWindowsの日本語IMEが認識する仮想キーです。かな／英数の動作は、Windowsに日本語IMEがインストールされ有効になっている必要があります。
 
@@ -17,8 +19,9 @@ Apple製US配列Bluetoothキーボード向けのキー変換アプリです。W
 
 1. `AppleKeyboardRemapper-Setup.exe` を実行してインストールします。
 2. スタートメニューから **Apple Keyboard Remapper** を起動します。
-3. 一覧の入力キーと変換後のキーを選び、**保存して適用**を押します。
-4. 必要ならインストーラーの「Windowsへのサインイン時に自動起動する」を有効にします。
+3. 必要に応じて「記号キーをUS配列に変換する」を切り替えます（既定で有効）。
+4. 一覧の入力キーと変換後のキーを選び、**保存して適用**を押します。
+5. 必要ならインストーラーの「Windowsへのサインイン時に自動起動する」を有効にします。
 
 キー候補にはUS配列で使う英数字、記号、ファンクションキー、修飾キーなどが含まれます。入力キーの重複は保存時に通知されます。設定は `%APPDATA%\AppleKeyboardRemapper\settings.json` に保存されます。
 

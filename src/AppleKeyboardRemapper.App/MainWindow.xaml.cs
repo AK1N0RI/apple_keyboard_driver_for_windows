@@ -43,7 +43,9 @@ public partial class MainWindow : Window
             Mappings.Add(new KeyMappingRow(mapping.Source, mapping.Target));
         }
 
-        _keyboardHook = new KeyboardHook(new KeyboardMapping(configuration.Mappings));
+        UsKeyboardLayoutCheckBox.IsChecked = configuration.UseUsKeyboardLayout;
+        _keyboardHook = new KeyboardHook(
+            new KeyboardMapping(configuration.Mappings), configuration.UseUsKeyboardLayout);
         _keyboardHook.MappingError += error =>
             Dispatcher.BeginInvoke(() => StatusText.Text = $"キー入力の変換に失敗しました: {error.Message}");
         StatusText.Text = "キー変換は有効です。設定を変更した場合は保存して適用してください。";
@@ -72,14 +74,15 @@ public partial class MainWindow : Window
 
         var configuration = new MappingConfiguration
         {
-            Mappings = Mappings.Select(mapping => new KeyMapping(mapping.Source, mapping.Target)).ToList()
+            Mappings = Mappings.Select(mapping => new KeyMapping(mapping.Source, mapping.Target)).ToList(),
+            UseUsKeyboardLayout = UsKeyboardLayoutCheckBox.IsChecked == true
         };
 
         try
         {
             var keyboardMapping = new KeyboardMapping(configuration.Mappings);
             _settingsStore.Save(configuration);
-            _keyboardHook?.UpdateMapping(keyboardMapping);
+            _keyboardHook?.UpdateMapping(keyboardMapping, configuration.UseUsKeyboardLayout);
             StatusText.Text = "設定を保存し、キー変換に適用しました。";
         }
         catch (ArgumentException exception)
@@ -139,9 +142,12 @@ internal static class KeyLabel
     {
         KeyCode.LWin => "左Command / 左Windows",
         KeyCode.RWin => "右Command / 右Windows",
+        KeyCode.LAlt => "左Option / 左Alt",
+        KeyCode.RAlt => "右Option / 右Alt",
         KeyCode.Kana => "かな (Kana)",
         KeyCode.ImeOn => "日本語入力 (IME ON)",
         KeyCode.ImeOff => "英数 (IME OFF)",
+        KeyCode.Oem102 => "追加記号キー (OEM 102)",
         KeyCode.D0 => "0",
         KeyCode.D1 => "1",
         KeyCode.D2 => "2",
