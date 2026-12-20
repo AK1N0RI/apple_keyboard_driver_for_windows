@@ -13,8 +13,8 @@ jobs:
   verify:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: Restore
@@ -26,9 +26,11 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: Publish self-contained application
@@ -41,9 +43,24 @@ jobs:
         run: choco install innosetup --yes --no-progress
       - name: Build installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\AppleKeyboardRemapper.iss'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: AppleKeyboardRemapper-Setup-${{ github.sha }}
           path: release/AppleKeyboardRemapper-Setup.exe
           if-no-files-found: error
           retention-days: 90
+      - name: Publish installer to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: build-${{ github.sha }}
+        shell: pwsh
+        run: |
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG release/AppleKeyboardRemapper-Setup.exe --clobber
+          } else {
+            gh release create $env:RELEASE_TAG release/AppleKeyboardRemapper-Setup.exe `
+              --target $env:GITHUB_SHA `
+              --title "Apple Keyboard Remapper $env:RELEASE_TAG" `
+              --notes "Automated installer for commit $env:GITHUB_SHA."
+          }
