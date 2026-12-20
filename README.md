@@ -29,7 +29,7 @@ dotnet restore AppleKeyboardRemapper.sln
 dotnet test AppleKeyboardRemapper.sln --configuration Release
 ```
 
-GitHub ActionsはPull Requestでビルドと単体テストを実行します。`main`へのマージ後（`main`へのpush時）は自己完結型アプリをInno Setupでインストーラー化し、Actionsの **Artifacts** に `AppleKeyboardRemapper-Setup-<commit>` として90日間アップロードします。生成物はCI実行中に`release`フォルダーへ出力されます。
+GitHub ActionsはPull Requestでビルドと単体テストを実行します。`main`へのマージ後（`main`へのpush時）は自己完結型アプリをInno Setupでインストーラー化し、Actionsの **Artifacts** に90日間アップロードするとともに、`build-<commit SHA>` のGitHub Releaseへインストーラーを添付します。生成物はCI実行中に`release`フォルダーへ出力されます。
 
 ## 動作方式と注意点
 
