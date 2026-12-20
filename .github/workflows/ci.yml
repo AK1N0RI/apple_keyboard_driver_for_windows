@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore AppleKeyboardRemapper.sln
+      - name: Build and test
+        run: dotnet test AppleKeyboardRemapper.sln --configuration Release --no-restore
+
+  installer:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish self-contained application
+        run: >-
+          dotnet publish src/AppleKeyboardRemapper.App/AppleKeyboardRemapper.App.csproj
+          --configuration Release --runtime win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None -p:DebugSymbols=false -o release/publish
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\AppleKeyboardRemapper.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppleKeyboardRemapper-Setup-${{ github.sha }}
+          path: release/AppleKeyboardRemapper-Setup.exe
+          if-no-files-found: error
+          retention-days: 90

@@ -1,2 +1,36 @@
-# apple_keyboard_driver_for_windows
-windows driver
+# Apple Keyboard Remapper for Windows
+
+Apple製US配列Bluetoothキーボード向けのキー変換アプリです。Windows 11の日本語IMEを使う環境で、左右のCommandキーからかな／英数を切り替えられます。
+
+## 既定のキー設定
+
+| キーボードのキー | Windowsに送るキー |
+| --- | --- |
+| 左Command（左Windowsキー） | Kana（かな） |
+| 右Command（右Windowsキー） | IME OFF（英数） |
+
+変換先はWindowsの日本語IMEが認識する仮想キーです。かな／英数の動作は、Windowsに日本語IMEがインストールされ有効になっている必要があります。
+
+## 使い方
+
+1. `AppleKeyboardRemapper-Setup.exe` を実行してインストールします。
+2. スタートメニューから **Apple Keyboard Remapper** を起動します。
+3. 一覧の入力キーと変換後のキーを選び、**保存して適用**を押します。
+4. 必要ならインストーラーの「Windowsへのサインイン時に自動起動する」を有効にします。
+
+キー候補にはUS配列で使う英数字、記号、ファンクションキー、修飾キーなどが含まれます。入力キーの重複は保存時に通知されます。設定は `%APPDATA%\AppleKeyboardRemapper\settings.json` に保存されます。
+
+## ビルドとテスト
+
+Windows 11と.NET 10 SDKが必要です。
+
+```powershell
+dotnet restore AppleKeyboardRemapper.sln
+dotnet test AppleKeyboardRemapper.sln --configuration Release
+```
+
+GitHub ActionsはPull Requestでビルドと単体テストを実行します。`main`へのマージ後（`main`へのpush時）は自己完結型アプリをInno Setupでインストーラー化し、Actionsの **Artifacts** に `AppleKeyboardRemapper-Setup-<commit>` として90日間アップロードします。生成物はCI実行中に`release`フォルダーへ出力されます。
+
+## 動作方式と注意点
+
+これはBluetooth HIDドライバーやカーネルドライバーではなく、Windowsの低レベルキーボードフックを使うユーザーモードアプリです。Bluetoothを含むWindows上のキーボード入力を変換するため、専用ドライバーの署名や再起動は不要ですが、変換中はアプリを起動しておく必要があります。UACのセキュアデスクトップなど、通常のアプリが入力できない画面では動作しません。
