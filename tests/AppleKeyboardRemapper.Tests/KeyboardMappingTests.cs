@@ -21,12 +21,16 @@ public sealed class KeyboardMappingTests
     [Fact]
     public void DefaultConfigurationMapsCommandKeysToJapaneseImeKeys()
     {
-        var mapping = new KeyboardMapping(MappingConfiguration.CreateDefault().Mappings);
+        var configuration = MappingConfiguration.CreateDefault();
+        var mapping = new KeyboardMapping(configuration.Mappings);
 
         Assert.True(mapping.TryGetTarget(KeyCode.LWin, out var kana));
         Assert.Equal(KeyCode.Kana, kana);
         Assert.True(mapping.TryGetTarget(KeyCode.RWin, out var eisu));
         Assert.Equal(KeyCode.ImeOff, eisu);
+        Assert.True(mapping.TryGetTarget(KeyCode.LAlt, out var leftOption));
+        Assert.Equal(KeyCode.LWin, leftOption);
+        Assert.True(configuration.UseUsKeyboardLayout);
     }
 
     [Fact]
@@ -75,9 +79,38 @@ public sealed class KeyboardMappingTests
 
         Assert.NotNull(loaded);
         var mapping = new KeyboardMapping(loaded.Mappings);
+        Assert.True(loaded.UseUsKeyboardLayout);
         Assert.True(mapping.TryGetTarget(KeyCode.LWin, out var kana));
         Assert.Equal(KeyCode.Kana, kana);
         Assert.True(mapping.TryGetTarget(KeyCode.RWin, out var eisu));
         Assert.Equal(KeyCode.ImeOff, eisu);
+        Assert.True(mapping.TryGetTarget(KeyCode.LAlt, out var leftOption));
+        Assert.Equal(KeyCode.LWin, leftOption);
+    }
+
+    [Theory]
+    [InlineData(0x03, false, '2')]
+    [InlineData(0x03, true, '@')]
+    [InlineData(0x1A, false, '[')]
+    [InlineData(0x1A, true, '{')]
+    [InlineData(0x2B, false, '\\')]
+    [InlineData(0x2B, true, '|')]
+    public void UsKeyboardLayoutProducesUsSymbolCharacters(
+        uint scanCode,
+        bool isShiftPressed,
+        char expected)
+    {
+        Assert.True(UsKeyboardLayout.TryGetCharacter(
+            scanCode, isExtended: false, isShiftPressed, out var actual));
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void UsKeyboardLayoutDoesNotConvertExtendedOrNonSymbolKeys()
+    {
+        Assert.False(UsKeyboardLayout.TryGetCharacter(
+            0x1A, isExtended: true, isShiftPressed: false, out _));
+        Assert.False(UsKeyboardLayout.TryGetCharacter(
+            0x10, isExtended: false, isShiftPressed: false, out _));
     }
 }
