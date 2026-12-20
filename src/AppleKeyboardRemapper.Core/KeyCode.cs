@@ -66,6 +66,7 @@ public enum KeyCode : ushort
     Z = 0x5A,
     LWin = 0x5B,
     RWin = 0x5C,
+    Windows = 0x5B,
     Apps = 0x5D,
     NumPad0 = 0x60,
     NumPad1 = 0x61,

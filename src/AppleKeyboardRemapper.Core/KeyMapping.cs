@@ -45,6 +45,7 @@ public sealed class KeyboardMapping
             KeyCode.LShift or KeyCode.RShift => KeyCode.Shift,
             KeyCode.LControl or KeyCode.RControl => KeyCode.Control,
             KeyCode.LAlt or KeyCode.RAlt => KeyCode.Alt,
+            KeyCode.LWin or KeyCode.RWin => KeyCode.Windows,
             _ => source
         };
         return genericModifier != source && _mappings.TryGetValue(genericModifier, out target);

@@ -155,8 +155,51 @@ internal sealed class KeyboardHook : IDisposable
         }
 
         var isShiftPressed = (GetAsyncKeyState((int)KeyCode.Shift) & 0x8000) != 0;
-        return UsKeyboardLayout.TryGetCharacter(
-            keyboardData.ScanCode, isExtended, isShiftPressed, out character);
+        if (!UsKeyboardLayout.TryGetCharacter(
+                keyboardData.ScanCode, isExtended, isShiftPressed, out character))
+        {
+            return false;
+        }
+
+        if (!isShiftPressed
+            && IsJapaneseImeOpen()
+            && UsKeyboardLayout.TryGetJapanesePunctuation(character, out var punctuation))
+        {
+            character = punctuation;
+        }
+
+        return true;
+    }
+
+    private static bool IsJapaneseImeOpen()
+    {
+        var foregroundWindow = GetForegroundWindow();
+        if (foregroundWindow == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        var threadId = GetWindowThreadProcessId(foregroundWindow, out _);
+        var keyboardLayout = GetKeyboardLayout(threadId);
+        if ((ushort)((nint)keyboardLayout & 0xFFFF) != 0x0411)
+        {
+            return false;
+        }
+
+        var inputContext = ImmGetContext(foregroundWindow);
+        if (inputContext == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        try
+        {
+            return ImmGetOpenStatus(inputContext);
+        }
+        finally
+        {
+            _ = ImmReleaseContext(foregroundWindow, inputContext);
+        }
     }
 
     private static bool IsShortcutModifierDown() =>
@@ -309,4 +352,24 @@ internal sealed class KeyboardHook : IDisposable
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr GetModuleHandle(string? moduleName);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr windowHandle, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetKeyboardLayout(uint threadId);
+
+    [DllImport("imm32.dll")]
+    private static extern IntPtr ImmGetContext(IntPtr windowHandle);
+
+    [DllImport("imm32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ImmReleaseContext(IntPtr windowHandle, IntPtr inputContext);
+
+    [DllImport("imm32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ImmGetOpenStatus(IntPtr inputContext);
 }
