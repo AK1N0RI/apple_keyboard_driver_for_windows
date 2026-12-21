@@ -23,7 +23,16 @@ internal sealed class SettingsStore
         var configuration = JsonSerializer.Deserialize<MappingConfiguration>(File.ReadAllText(FilePath))
             ?? throw new JsonException("設定ファイルが空です。");
         _ = new KeyboardMapping(configuration.Mappings);
-        return configuration;
+        var mappings = configuration.Mappings
+            .Select(mapping => mapping.Target == KeyCode.Kana
+                ? mapping with { Target = KeyCode.ImeOn }
+                : mapping)
+            .ToList();
+        return new MappingConfiguration
+        {
+            Mappings = mappings,
+            UseUsKeyboardLayout = configuration.UseUsKeyboardLayout
+        };
     }
 
     public void Save(MappingConfiguration configuration)

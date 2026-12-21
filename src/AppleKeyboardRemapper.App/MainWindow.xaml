@@ -14,7 +14,7 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
             <TextBlock FontSize="20" FontWeight="SemiBold" Text="Apple Keyboard Remapper" />
             <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"
-                       Text="左Commandをかな、右Commandを英数に割り当てます。左OptionはWindowsキー、右OptionはAltとして動作します。" />
+                       Text="左Commandを日本語入力、右Commandを英数に割り当てます。左OptionはWindowsキー、右OptionはAltとして動作します。" />
             <CheckBox x:Name="UsKeyboardLayoutCheckBox" Margin="0,8,0,0"
                       Content="記号キーをUS配列に変換する" />
         </StackPanel>
@@ -27,7 +27,7 @@
                 <DataGridTemplateColumn Header="入力キー" Width="*">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <ComboBox ItemsSource="{Binding DataContext.KeyOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            <ComboBox ItemsSource="{Binding DataContext.InputKeyOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                       DisplayMemberPath="Label" SelectedValuePath="Code"
                                       SelectedValue="{Binding Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       Padding="4" />
@@ -37,7 +37,7 @@
                 <DataGridTemplateColumn Header="変換後のキー" Width="*">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <ComboBox ItemsSource="{Binding DataContext.KeyOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            <ComboBox ItemsSource="{Binding DataContext.TargetKeyOptions, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                       DisplayMemberPath="Label" SelectedValuePath="Code"
                                       SelectedValue="{Binding Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       Padding="4" />
