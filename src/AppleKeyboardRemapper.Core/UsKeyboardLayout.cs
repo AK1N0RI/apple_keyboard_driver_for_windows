@@ -57,11 +57,6 @@ public static class UsKeyboardLayout
 
     public static bool TryGetJapaneseSymbol(char character, out char symbol)
     {
-        if (TryGetJapanesePunctuation(character, out symbol))
-        {
-            return true;
-        }
-
         if (character is >= '!' and <= '/'
             or >= ':' and <= '@'
             or >= '[' and <= '`'

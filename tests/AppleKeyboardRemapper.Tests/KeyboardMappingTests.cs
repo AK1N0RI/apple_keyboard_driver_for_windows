@@ -150,8 +150,9 @@ public sealed class KeyboardMappingTests
     [InlineData('!', '！')]
     [InlineData('@', '＠')]
     [InlineData('?', '？')]
-    [InlineData(',', '、')]
-    [InlineData('.', '。')]
+    [InlineData(':', '：')]
+    [InlineData(',', '，')]
+    [InlineData('.', '．')]
     [InlineData('a', '\0')]
     public void UsKeyboardLayoutConvertsSymbolsToJapaneseFullWidth(
         char character,

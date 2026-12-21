@@ -17,8 +17,6 @@ internal sealed class KeyboardHook : IDisposable
     private const uint KeyeventfKeyup = 0x0002;
     private const uint KeyeventfExtendedkey = 0x0001;
     private const uint KeyeventfUnicode = 0x0004;
-    private const uint ImeCmodeNative = 0x0001;
-    private const uint ImeCmodeKatakana = 0x0002;
     private static readonly int InputSize = Marshal.SizeOf<Input>();
 
     private readonly HookProc _hookProc;
@@ -163,7 +161,7 @@ internal sealed class KeyboardHook : IDisposable
             return false;
         }
 
-        if (IsJapaneseImeInHiragana()
+        if (IsJapaneseImeOpen()
             && UsKeyboardLayout.TryGetJapaneseSymbol(character, out var symbol))
         {
             character = symbol;
@@ -172,7 +170,7 @@ internal sealed class KeyboardHook : IDisposable
         return true;
     }
 
-    private static bool IsJapaneseImeInHiragana()
+    private static bool IsJapaneseImeOpen()
     {
         var foregroundWindow = GetForegroundWindow();
         if (foregroundWindow == IntPtr.Zero)
@@ -195,10 +193,7 @@ internal sealed class KeyboardHook : IDisposable
 
         try
         {
-            return ImmGetOpenStatus(inputContext)
-                && ImmGetConversionStatus(inputContext, out var conversionMode, out _)
-                && (conversionMode & ImeCmodeNative) != 0
-                && (conversionMode & ImeCmodeKatakana) == 0;
+            return ImmGetOpenStatus(inputContext);
         }
         finally
         {
@@ -377,8 +372,4 @@ internal sealed class KeyboardHook : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ImmGetOpenStatus(IntPtr inputContext);
 
-    [DllImport("imm32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ImmGetConversionStatus(
-        IntPtr inputContext, out uint conversionMode, out uint sentenceMode);
 }
