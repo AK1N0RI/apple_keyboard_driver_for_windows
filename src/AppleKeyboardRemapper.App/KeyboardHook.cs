@@ -12,28 +12,26 @@ internal sealed class KeyboardHook : IDisposable
     private const int WmSysKeyDown = 0x0104;
     private const int WmSysKeyUp = 0x0105;
     private const uint LlkhfInjected = 0x00000010;
-    private const uint LlkhfExtendedKey = 0x00000001;
     private const uint InputKeyboard = 1;
     private const uint KeyeventfKeyup = 0x0002;
     private const uint KeyeventfExtendedkey = 0x0001;
-    private const uint KeyeventfUnicode = 0x0004;
+    private const uint ImeCmodeNative = 0x0001;
+    private const uint ImeCmodeKatakana = 0x0002;
+    private const uint ImeCmodeRoman = 0x0010;
     private static readonly int InputSize = Marshal.SizeOf<Input>();
 
     private readonly HookProc _hookProc;
     private readonly IntPtr _hookHandle;
     private readonly Dictionary<KeyCode, KeyCode> _activeMappings = [];
-    private readonly HashSet<(uint ScanCode, bool IsExtended)> _activeUsSymbols = [];
-    private readonly Input[] _inputBuffer = new Input[2];
+    private readonly Input[] _inputBuffer = new Input[1];
     private KeyboardMapping _mapping;
-    private bool _useUsKeyboardLayout;
     private bool _disposed;
 
     public event Action<Win32Exception>? MappingError;
 
-    public KeyboardHook(KeyboardMapping mapping, bool useUsKeyboardLayout)
+    public KeyboardHook(KeyboardMapping mapping)
     {
         _mapping = mapping;
-        _useUsKeyboardLayout = useUsKeyboardLayout;
         _hookProc = HookCallback;
         _hookHandle = SetWindowsHookEx(WhKeyboardLl, _hookProc, GetModuleHandle(null), 0);
         if (_hookHandle == IntPtr.Zero)
@@ -42,11 +40,7 @@ internal sealed class KeyboardHook : IDisposable
         }
     }
 
-    public void UpdateMapping(KeyboardMapping mapping, bool useUsKeyboardLayout)
-    {
-        _mapping = mapping;
-        _useUsKeyboardLayout = useUsKeyboardLayout;
-    }
+    public void UpdateMapping(KeyboardMapping mapping) => _mapping = mapping;
 
     private IntPtr HookCallback(int code, IntPtr wParam, IntPtr lParam)
     {
@@ -69,63 +63,35 @@ internal sealed class KeyboardHook : IDisposable
             return CallNextHookEx(_hookHandle, code, wParam, lParam);
         }
 
-        var hasDefinedSource = KeyCodeCatalog.IsDefined(keyboardData.VirtualKey);
-        var source = hasDefinedSource ? (KeyCode)keyboardData.VirtualKey : default;
-        var physicalKey = (
-            keyboardData.ScanCode,
-            (keyboardData.Flags & LlkhfExtendedKey) != 0);
-        var target = default(KeyCode);
-        if (isDown && _activeUsSymbols.Contains(physicalKey))
+        if (!KeyCodeCatalog.IsDefined(keyboardData.VirtualKey))
         {
-            if (TryGetUsCharacter(keyboardData, out var repeatedCharacter))
-            {
-                try
-                {
-                    SendUnicodeCharacter(repeatedCharacter);
-                }
-                catch (Win32Exception exception)
-                {
-                    MappingError?.Invoke(exception);
-                }
-            }
-
-            return new IntPtr(1);
+            return CallNextHookEx(_hookHandle, code, wParam, lParam);
         }
 
+        var source = (KeyCode)keyboardData.VirtualKey;
+        var target = default(KeyCode);
         if (isDown)
         {
-            if (!hasDefinedSource
-                || (!_activeMappings.TryGetValue(source, out target)
-                    && !_mapping.TryGetTarget(source, out target)))
+            if (!_activeMappings.TryGetValue(source, out target)
+                && !_mapping.TryGetTarget(source, out target))
             {
-                if (TryGetUsCharacter(keyboardData, out var character))
-                {
-                    try
-                    {
-                        SendUnicodeCharacter(character);
-                        _activeUsSymbols.Add(physicalKey);
-                        return new IntPtr(1);
-                    }
-                    catch (Win32Exception exception)
-                    {
-                        MappingError?.Invoke(exception);
-                        return CallNextHookEx(_hookHandle, code, wParam, lParam);
-                    }
-                }
-
-                return CallNextHookEx(_hookHandle, code, wParam, lParam);
+                return source == KeyCode.Kana
+                    ? new IntPtr(1)
+                    : CallNextHookEx(_hookHandle, code, wParam, lParam);
             }
 
             _activeMappings[source] = target;
         }
-        else if (!hasDefinedSource || !_activeMappings.Remove(source, out target))
+        else if (!_activeMappings.Remove(source, out target))
         {
-            if (_activeUsSymbols.Remove(physicalKey))
-            {
-                return new IntPtr(1);
-            }
+            return source == KeyCode.Kana
+                ? new IntPtr(1)
+                : CallNextHookEx(_hookHandle, code, wParam, lParam);
+        }
 
-            return CallNextHookEx(_hookHandle, code, wParam, lParam);
+        if (isDown && target == KeyCode.ImeOn)
+        {
+            SetJapaneseRomanInputMode();
         }
 
         try
@@ -145,55 +111,41 @@ internal sealed class KeyboardHook : IDisposable
         }
     }
 
-    private bool TryGetUsCharacter(KeyboardData keyboardData, out char character)
-    {
-        var isExtended = (keyboardData.Flags & LlkhfExtendedKey) != 0;
-        if (!_useUsKeyboardLayout || IsShortcutModifierDown())
-        {
-            character = default;
-            return false;
-        }
-
-        var isShiftPressed = (GetAsyncKeyState((int)KeyCode.Shift) & 0x8000) != 0;
-        if (!UsKeyboardLayout.TryGetCharacter(
-                keyboardData.ScanCode, isExtended, isShiftPressed, out character))
-        {
-            return false;
-        }
-
-        if (IsJapaneseImeOpen()
-            && UsKeyboardLayout.TryGetJapaneseSymbol(character, out var symbol))
-        {
-            character = symbol;
-        }
-
-        return true;
-    }
-
-    private static bool IsJapaneseImeOpen()
+    private void SetJapaneseRomanInputMode()
     {
         var foregroundWindow = GetForegroundWindow();
         if (foregroundWindow == IntPtr.Zero)
         {
-            return false;
+            return;
         }
 
         var threadId = GetWindowThreadProcessId(foregroundWindow, out _);
-        var keyboardLayout = GetKeyboardLayout(threadId);
-        if ((ushort)((nint)keyboardLayout & 0xFFFF) != 0x0411)
+        if ((ushort)((nint)GetKeyboardLayout(threadId) & 0xFFFF) != 0x0411)
         {
-            return false;
+            return;
         }
 
         var inputContext = ImmGetContext(foregroundWindow);
         if (inputContext == IntPtr.Zero)
         {
-            return false;
+            MappingError?.Invoke(CreateImeModeError());
+            return;
         }
 
         try
         {
-            return ImmGetOpenStatus(inputContext);
+            if (!ImmGetConversionStatus(inputContext, out var conversionMode, out var sentenceMode))
+            {
+                MappingError?.Invoke(CreateImeModeError());
+                return;
+            }
+
+            var romanMode = (conversionMode | ImeCmodeNative | ImeCmodeRoman) & ~ImeCmodeKatakana;
+            if (romanMode != conversionMode
+                && !ImmSetConversionStatus(inputContext, romanMode, sentenceMode))
+            {
+                MappingError?.Invoke(CreateImeModeError());
+            }
         }
         finally
         {
@@ -201,18 +153,14 @@ internal sealed class KeyboardHook : IDisposable
         }
     }
 
-    private static bool IsShortcutModifierDown() =>
-        IsKeyDown(KeyCode.Control)
-        || IsKeyDown(KeyCode.LControl)
-        || IsKeyDown(KeyCode.RControl)
-        || IsKeyDown(KeyCode.Alt)
-        || IsKeyDown(KeyCode.LAlt)
-        || IsKeyDown(KeyCode.RAlt)
-        || IsKeyDown(KeyCode.LWin)
-        || IsKeyDown(KeyCode.RWin);
-
-    private static bool IsKeyDown(KeyCode key) =>
-        (GetAsyncKeyState((int)key) & 0x8000) != 0;
+    private static Win32Exception CreateImeModeError()
+    {
+        const string message = "日本語IMEをローマ字入力に設定できませんでした。";
+        var errorCode = Marshal.GetLastWin32Error();
+        return errorCode == 0
+            ? new Win32Exception(message)
+            : new Win32Exception(errorCode, message);
+    }
 
     private void SendMappedKey(KeyCode key, bool isDown)
     {
@@ -236,38 +184,6 @@ internal sealed class KeyboardHook : IDisposable
             }
         };
         if (SendInput(1, _inputBuffer, InputSize) != 1)
-        {
-            throw new Win32Exception(Marshal.GetLastWin32Error());
-        }
-    }
-
-    private void SendUnicodeCharacter(char character)
-    {
-        _inputBuffer[0] = new Input
-        {
-            Type = InputKeyboard,
-            Data = new InputUnion
-            {
-                Keyboard = new KeyboardInput
-                {
-                    ScanCode = character,
-                    Flags = KeyeventfUnicode
-                }
-            }
-        };
-        _inputBuffer[1] = new Input
-        {
-            Type = InputKeyboard,
-            Data = new InputUnion
-            {
-                Keyboard = new KeyboardInput
-                {
-                    ScanCode = character,
-                    Flags = KeyeventfUnicode | KeyeventfKeyup
-                }
-            }
-        };
-        if (SendInput(2, _inputBuffer, InputSize) != 2)
         {
             throw new Win32Exception(Marshal.GetLastWin32Error());
         }
@@ -346,9 +262,6 @@ internal sealed class KeyboardHook : IDisposable
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, [In] Input[] inputs, int size);
 
-    [DllImport("user32.dll")]
-    private static extern short GetAsyncKeyState(int virtualKey);
-
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr GetModuleHandle(string? moduleName);
 
@@ -368,8 +281,13 @@ internal sealed class KeyboardHook : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ImmReleaseContext(IntPtr windowHandle, IntPtr inputContext);
 
-    [DllImport("imm32.dll")]
+    [DllImport("imm32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ImmGetOpenStatus(IntPtr inputContext);
+    private static extern bool ImmGetConversionStatus(
+        IntPtr inputContext, out uint conversionMode, out uint sentenceMode);
 
+    [DllImport("imm32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ImmSetConversionStatus(
+        IntPtr inputContext, uint conversionMode, uint sentenceMode);
 }

@@ -52,9 +52,7 @@ public partial class MainWindow : Window
             Mappings.Add(new KeyMappingRow(mapping.Source, mapping.Target));
         }
 
-        UsKeyboardLayoutCheckBox.IsChecked = configuration.UseUsKeyboardLayout;
-        _keyboardHook = new KeyboardHook(
-            new KeyboardMapping(configuration.Mappings), configuration.UseUsKeyboardLayout);
+        _keyboardHook = new KeyboardHook(new KeyboardMapping(configuration.Mappings));
         _keyboardHook.MappingError += error =>
             Dispatcher.BeginInvoke(() => StatusText.Text = $"キー入力の変換に失敗しました: {error.Message}");
         StatusText.Text = "キー変換は有効です。設定を変更した場合は保存して適用してください。";
@@ -83,15 +81,14 @@ public partial class MainWindow : Window
 
         var configuration = new MappingConfiguration
         {
-            Mappings = Mappings.Select(mapping => new KeyMapping(mapping.Source, mapping.Target)).ToList(),
-            UseUsKeyboardLayout = UsKeyboardLayoutCheckBox.IsChecked == true
+            Mappings = Mappings.Select(mapping => new KeyMapping(mapping.Source, mapping.Target)).ToList()
         };
 
         try
         {
             var keyboardMapping = new KeyboardMapping(configuration.Mappings);
             _settingsStore.Save(configuration);
-            _keyboardHook?.UpdateMapping(keyboardMapping, configuration.UseUsKeyboardLayout);
+            _keyboardHook?.UpdateMapping(keyboardMapping);
             StatusText.Text = "設定を保存し、キー変換に適用しました。";
         }
         catch (ArgumentException exception)
