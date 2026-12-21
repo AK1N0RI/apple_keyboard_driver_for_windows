@@ -12,6 +12,7 @@ internal sealed class KeyboardHook : IDisposable
     private const int WmSysKeyDown = 0x0104;
     private const int WmSysKeyUp = 0x0105;
     private const uint LlkhfInjected = 0x00000010;
+    private const uint LlkhfExtendedKey = 0x00000001;
     private const uint InputKeyboard = 1;
     private const uint KeyeventfKeyup = 0x0002;
     private const uint KeyeventfExtendedkey = 0x0001;
@@ -22,7 +23,7 @@ internal sealed class KeyboardHook : IDisposable
 
     private readonly HookProc _hookProc;
     private readonly IntPtr _hookHandle;
-    private readonly Dictionary<KeyCode, KeyCode> _activeMappings = [];
+    private readonly Dictionary<(uint ScanCode, bool IsExtended), KeyCode> _activeMappings = [];
     private readonly Input[] _inputBuffer = new Input[1];
     private KeyboardMapping _mapping;
     private bool _disposed;
@@ -63,26 +64,37 @@ internal sealed class KeyboardHook : IDisposable
             return CallNextHookEx(_hookHandle, code, wParam, lParam);
         }
 
-        if (!KeyCodeCatalog.IsDefined(keyboardData.VirtualKey))
-        {
-            return CallNextHookEx(_hookHandle, code, wParam, lParam);
-        }
-
-        var source = (KeyCode)keyboardData.VirtualKey;
+        var hasDefinedSource = KeyCodeCatalog.IsDefined(keyboardData.VirtualKey);
+        var source = hasDefinedSource ? (KeyCode)keyboardData.VirtualKey : default;
+        var physicalKey = (
+            ScanCode: keyboardData.ScanCode,
+            IsExtended: (keyboardData.Flags & LlkhfExtendedKey) != 0);
         var target = default(KeyCode);
         if (isDown)
         {
-            if (!_activeMappings.TryGetValue(source, out target)
-                && !_mapping.TryGetTarget(source, out target))
+            if (!_activeMappings.TryGetValue(physicalKey, out target))
             {
-                return source == KeyCode.Kana
-                    ? new IntPtr(1)
-                    : CallNextHookEx(_hookHandle, code, wParam, lParam);
+                if (hasDefinedSource && _mapping.TryGetTarget(source, out target))
+                {
+                    _activeMappings[physicalKey] = target;
+                }
+                else if (UsKeyboardLayout.TryGetVirtualKey(
+                             keyboardData.ScanCode, physicalKey.IsExtended, out target)
+                         && (!hasDefinedSource || target != source))
+                {
+                    _activeMappings[physicalKey] = target;
+                }
+                else if (source == KeyCode.Kana)
+                {
+                    return new IntPtr(1);
+                }
+                else
+                {
+                    return CallNextHookEx(_hookHandle, code, wParam, lParam);
+                }
             }
-
-            _activeMappings[source] = target;
         }
-        else if (!_activeMappings.Remove(source, out target))
+        else if (!_activeMappings.Remove(physicalKey, out target))
         {
             return source == KeyCode.Kana
                 ? new IntPtr(1)
@@ -103,7 +115,7 @@ internal sealed class KeyboardHook : IDisposable
         {
             if (isDown)
             {
-                _activeMappings.Remove(source);
+                _activeMappings.Remove(physicalKey);
             }
 
             MappingError?.Invoke(exception);
