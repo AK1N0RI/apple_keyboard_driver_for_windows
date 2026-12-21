@@ -30,8 +30,7 @@ internal sealed class SettingsStore
             .ToList();
         return new MappingConfiguration
         {
-            Mappings = mappings,
-            UseUsKeyboardLayout = configuration.UseUsKeyboardLayout
+            Mappings = mappings
         };
     }
 

@@ -3,7 +3,6 @@ namespace AppleKeyboardRemapper.Core;
 public sealed class MappingConfiguration
 {
     public List<KeyMapping> Mappings { get; init; } = [];
-    public bool UseUsKeyboardLayout { get; init; } = true;
 
     public static MappingConfiguration CreateDefault() => new()
     {
