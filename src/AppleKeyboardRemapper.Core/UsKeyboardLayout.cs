@@ -54,4 +54,24 @@ public static class UsKeyboardLayout
         };
         return punctuation != default;
     }
+
+    public static bool TryGetJapaneseSymbol(char character, out char symbol)
+    {
+        if (TryGetJapanesePunctuation(character, out symbol))
+        {
+            return true;
+        }
+
+        if (character is >= '!' and <= '/'
+            or >= ':' and <= '@'
+            or >= '[' and <= '`'
+            or >= '{' and <= '~')
+        {
+            symbol = (char)(character + 0xFEE0);
+            return true;
+        }
+
+        symbol = default;
+        return false;
+    }
 }

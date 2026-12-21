@@ -24,8 +24,8 @@ public sealed class KeyboardMappingTests
         var configuration = MappingConfiguration.CreateDefault();
         var mapping = new KeyboardMapping(configuration.Mappings);
 
-        Assert.True(mapping.TryGetTarget(KeyCode.LWin, out var kana));
-        Assert.Equal(KeyCode.Kana, kana);
+        Assert.True(mapping.TryGetTarget(KeyCode.LWin, out var imeOn));
+        Assert.Equal(KeyCode.ImeOn, imeOn);
         Assert.True(mapping.TryGetTarget(KeyCode.RWin, out var eisu));
         Assert.Equal(KeyCode.ImeOff, eisu);
         Assert.True(mapping.TryGetTarget(KeyCode.LAlt, out var leftOption));
@@ -95,8 +95,8 @@ public sealed class KeyboardMappingTests
         Assert.NotNull(loaded);
         var mapping = new KeyboardMapping(loaded.Mappings);
         Assert.True(loaded.UseUsKeyboardLayout);
-        Assert.True(mapping.TryGetTarget(KeyCode.LWin, out var kana));
-        Assert.Equal(KeyCode.Kana, kana);
+        Assert.True(mapping.TryGetTarget(KeyCode.LWin, out var imeOn));
+        Assert.Equal(KeyCode.ImeOn, imeOn);
         Assert.True(mapping.TryGetTarget(KeyCode.RWin, out var eisu));
         Assert.Equal(KeyCode.ImeOff, eisu);
         Assert.True(mapping.TryGetTarget(KeyCode.LAlt, out var leftOption));
@@ -132,6 +132,7 @@ public sealed class KeyboardMappingTests
     [Theory]
     [InlineData(',', '、')]
     [InlineData('.', '。')]
+    [InlineData('7', '\0')]
     [InlineData('a', '\0')]
     public void UsKeyboardLayoutConvertsJapanesePunctuation(
         char character,
@@ -142,6 +143,25 @@ public sealed class KeyboardMappingTests
         if (converted)
         {
             Assert.Equal(expected, punctuation);
+        }
+    }
+
+    [Theory]
+    [InlineData('!', '！')]
+    [InlineData('@', '＠')]
+    [InlineData('?', '？')]
+    [InlineData(',', '、')]
+    [InlineData('.', '。')]
+    [InlineData('a', '\0')]
+    public void UsKeyboardLayoutConvertsSymbolsToJapaneseFullWidth(
+        char character,
+        char expected)
+    {
+        var converted = UsKeyboardLayout.TryGetJapaneseSymbol(character, out var symbol);
+        Assert.Equal(expected != '\0', converted);
+        if (converted)
+        {
+            Assert.Equal(expected, symbol);
         }
     }
 }

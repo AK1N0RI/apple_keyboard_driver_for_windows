@@ -2,18 +2,20 @@
 
 # Apple Keyboard Remapper for Windows
 
-Apple製US配列Bluetoothキーボード向けのキー変換アプリです。Windows 11の日本語IMEを使う環境で、左右のCommandキーからかな／英数を切り替えられます。
+Apple製US配列Bluetoothキーボード向けのキー変換アプリです。Windows 11の日本語IMEを使う環境で、左右のCommandキーから日本語入力の有効化／英数への切り替えができます。
 
 ## 既定のキー設定
 
 | キーボードのキー | Windowsに送るキー |
 | --- | --- |
-| 左Command（左Windowsキー） | Kana（かな） |
+| 左Command（左Windowsキー） | IME ON（日本語入力） |
 | 右Command（右Windowsキー） | IME OFF（英数） |
 | 左Option（左Altキー） | 左Windowsキー |
 | 右Option | Altキー（既定の動作） |
 
 変換先はWindowsの日本語IMEが認識する仮想キーです。かな／英数の動作は、Windowsに日本語IMEがインストールされ有効になっている必要があります。
+
+記号キーをUS配列に変換する設定が有効な場合、日本語IMEのひらがな入力中は記号を全角にして入力します。かな入力モードへの切り替えは行いません。
 
 ## 使い方
 

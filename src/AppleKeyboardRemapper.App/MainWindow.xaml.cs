@@ -13,7 +13,14 @@ public partial class MainWindow : Window
     private KeyboardHook? _keyboardHook;
 
     public ObservableCollection<KeyMappingRow> Mappings { get; } = [];
-    public IReadOnlyList<KeyOption> KeyOptions { get; } = Enum.GetValues<KeyCode>()
+    public IReadOnlyList<KeyOption> InputKeyOptions { get; } = Enum.GetValues<KeyCode>()
+        .Select(code => code == KeyCode.LWin ? KeyCode.Windows : code)
+        .Distinct()
+        .Select(code => new KeyOption(code, KeyLabel.For(code)))
+        .OrderBy(option => option.Label, StringComparer.CurrentCulture)
+        .ToArray();
+    public IReadOnlyList<KeyOption> TargetKeyOptions { get; } = Enum.GetValues<KeyCode>()
+        .Where(code => code != KeyCode.Kana)
         .Select(code => code == KeyCode.LWin ? KeyCode.Windows : code)
         .Distinct()
         .Select(code => new KeyOption(code, KeyLabel.For(code)))
