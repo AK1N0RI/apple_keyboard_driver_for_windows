@@ -164,4 +164,51 @@ public sealed class KeyboardMappingTests
         Assert.False(UsKeyboardLayout.TryGetVirtualKey(0x33, isExtended: true, out _));
         Assert.False(UsKeyboardLayout.TryGetVirtualKey(0x7F, isExtended: false, out _));
     }
+
+    [Fact]
+    public void UsKeyboardLayoutReturnsEveryPrintedCharacter()
+    {
+        var digitKeys = new[]
+        {
+            KeyCode.D0, KeyCode.D1, KeyCode.D2, KeyCode.D3, KeyCode.D4,
+            KeyCode.D5, KeyCode.D6, KeyCode.D7, KeyCode.D8, KeyCode.D9
+        };
+        const string digits = "0123456789";
+        const string shiftedDigits = ")!@#$%^&*(";
+        var symbolKeys = new[]
+        {
+            KeyCode.Minus, KeyCode.Equals, KeyCode.LeftBracket, KeyCode.RightBracket,
+            KeyCode.Backslash, KeyCode.Semicolon, KeyCode.Quote, KeyCode.Backtick,
+            KeyCode.Comma, KeyCode.Period, KeyCode.Slash
+        };
+        const string symbols = "-=[]\\;'`,./";
+        const string shiftedSymbols = "_+{}|:\"~<>?";
+
+        for (var index = 0; index < 26; index++)
+        {
+            var key = (KeyCode)((ushort)KeyCode.A + index);
+            AssertCharacter(key, false, (char)('a' + index));
+            AssertCharacter(key, true, (char)('A' + index));
+        }
+
+        for (var index = 0; index < digitKeys.Length; index++)
+        {
+            AssertCharacter(digitKeys[index], false, digits[index]);
+            AssertCharacter(digitKeys[index], true, shiftedDigits[index]);
+        }
+
+        for (var index = 0; index < symbolKeys.Length; index++)
+        {
+            AssertCharacter(symbolKeys[index], false, symbols[index]);
+            AssertCharacter(symbolKeys[index], true, shiftedSymbols[index]);
+        }
+
+        Assert.False(UsKeyboardLayout.TryGetCharacter(KeyCode.Space, false, out _));
+    }
+
+    private static void AssertCharacter(KeyCode keyCode, bool isShifted, char expected)
+    {
+        Assert.True(UsKeyboardLayout.TryGetCharacter(keyCode, isShifted, out var actual));
+        Assert.Equal(expected, actual);
+    }
 }

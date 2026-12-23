@@ -23,8 +23,8 @@ internal sealed class KeyboardHook : IDisposable
 
     private readonly HookProc _hookProc;
     private readonly IntPtr _hookHandle;
-    private readonly Dictionary<(uint ScanCode, bool IsExtended), KeyCode> _activeMappings = [];
-    private readonly Input[] _inputBuffer = new Input[1];
+    private readonly Dictionary<(uint ScanCode, bool IsExtended), ActiveMapping> _activeMappings = [];
+    private readonly Input[] _inputBuffer = new Input[3];
     private KeyboardMapping _mapping;
     private bool _disposed;
 
@@ -70,35 +70,56 @@ internal sealed class KeyboardHook : IDisposable
             ScanCode: keyboardData.ScanCode,
             IsExtended: (keyboardData.Flags & LlkhfExtendedKey) != 0);
         var target = default(KeyCode);
+        bool? targetShift = null;
         if (isDown)
         {
-            if (!_activeMappings.TryGetValue(physicalKey, out target))
+            if (_activeMappings.TryGetValue(physicalKey, out var activeMapping))
             {
-                if (hasDefinedSource && _mapping.TryGetTarget(source, out target))
-                {
-                    _activeMappings[physicalKey] = target;
-                }
-                else if (UsKeyboardLayout.TryGetVirtualKey(
-                             keyboardData.ScanCode, physicalKey.IsExtended, out target)
-                         && (!hasDefinedSource || target != source))
-                {
-                    _activeMappings[physicalKey] = target;
-                }
-                else if (source == KeyCode.Kana)
-                {
-                    return new IntPtr(1);
-                }
-                else
+                target = activeMapping.Target;
+                targetShift = activeMapping.TargetShift;
+            }
+            else if (hasDefinedSource && _mapping.TryGetTarget(source, out target))
+            {
+                _activeMappings[physicalKey] = new ActiveMapping(target, null);
+            }
+            else if (UsKeyboardLayout.TryGetVirtualKey(
+                         keyboardData.ScanCode, physicalKey.IsExtended, out var usKey)
+                     && TryTranslateUsCharacter(usKey, IsShiftDown(), out target, out var translatedShift))
+            {
+                if (target == source && translatedShift == IsShiftDown())
                 {
                     return CallNextHookEx(_hookHandle, code, wParam, lParam);
                 }
+
+                targetShift = translatedShift;
+                _activeMappings[physicalKey] = new ActiveMapping(target, targetShift);
+            }
+            else if (UsKeyboardLayout.TryGetVirtualKey(
+                         keyboardData.ScanCode, physicalKey.IsExtended, out usKey)
+                     && (!hasDefinedSource || usKey != source))
+            {
+                target = usKey;
+                _activeMappings[physicalKey] = new ActiveMapping(target, null);
+            }
+            else if (source == KeyCode.Kana)
+            {
+                return new IntPtr(1);
+            }
+            else
+            {
+                return CallNextHookEx(_hookHandle, code, wParam, lParam);
             }
         }
-        else if (!_activeMappings.Remove(physicalKey, out target))
+        else if (!_activeMappings.Remove(physicalKey, out var activeMapping))
         {
             return source == KeyCode.Kana
                 ? new IntPtr(1)
                 : CallNextHookEx(_hookHandle, code, wParam, lParam);
+        }
+        else
+        {
+            target = activeMapping.Target;
+            targetShift = activeMapping.TargetShift;
         }
 
         if (isDown && target == KeyCode.ImeOn)
@@ -108,7 +129,7 @@ internal sealed class KeyboardHook : IDisposable
 
         try
         {
-            SendMappedKey(target, isDown);
+            SendMappedKey(target, isDown, targetShift);
             return new IntPtr(1);
         }
         catch (Win32Exception exception)
@@ -175,8 +196,32 @@ internal sealed class KeyboardHook : IDisposable
     }
 
     private void SendMappedKey(KeyCode key, bool isDown)
+        => SendMappedKey(key, isDown, null);
+
+    private void SendMappedKey(KeyCode key, bool isDown, bool? requiredShift)
     {
-        var virtualKey = (ushort)key;
+        var shiftIsDown = IsShiftDown();
+        var adjustShift = isDown && requiredShift.HasValue && requiredShift.Value != shiftIsDown;
+        var count = 0;
+        if (adjustShift)
+        {
+            _inputBuffer[count++] = CreateKeyInput(KeyCode.Shift, requiredShift!.Value);
+        }
+
+        _inputBuffer[count++] = CreateKeyInput(key, isDown);
+        if (adjustShift)
+        {
+            _inputBuffer[count++] = CreateKeyInput(KeyCode.Shift, shiftIsDown);
+        }
+
+        if (SendInput((uint)count, _inputBuffer, InputSize) != count)
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+    }
+
+    private static Input CreateKeyInput(KeyCode key, bool isDown)
+    {
         var flags = isDown ? 0u : KeyeventfKeyup;
         if (key is KeyCode.LWin or KeyCode.RWin
             or KeyCode.RControl or KeyCode.RAlt
@@ -187,19 +232,60 @@ internal sealed class KeyboardHook : IDisposable
             flags |= KeyeventfExtendedkey;
         }
 
-        _inputBuffer[0] = new Input
+        return new Input
         {
             Type = InputKeyboard,
             Data = new InputUnion
             {
-                Keyboard = new KeyboardInput { VirtualKey = virtualKey, Flags = flags }
+                Keyboard = new KeyboardInput { VirtualKey = (ushort)key, Flags = flags }
             }
         };
-        if (SendInput(1, _inputBuffer, InputSize) != 1)
-        {
-            throw new Win32Exception(Marshal.GetLastWin32Error());
-        }
     }
+
+    private static bool TryTranslateUsCharacter(
+        KeyCode usKey,
+        bool isShifted,
+        out KeyCode target,
+        out bool targetShift)
+    {
+        target = default;
+        targetShift = false;
+        if (!UsKeyboardLayout.TryGetCharacter(usKey, isShifted, out var character))
+        {
+            return false;
+        }
+
+        var mappedKey = VkKeyScanEx(character, GetForegroundKeyboardLayout());
+        if (mappedKey == -1)
+        {
+            return false;
+        }
+
+        var shiftState = (byte)((ushort)mappedKey >> 8);
+        var virtualKey = (byte)mappedKey;
+        if (shiftState > 1 || !KeyCodeCatalog.IsDefined(virtualKey))
+        {
+            return false;
+        }
+
+        target = (KeyCode)virtualKey;
+        targetShift = (shiftState & 1) != 0;
+        return true;
+    }
+
+    private static IntPtr GetForegroundKeyboardLayout()
+    {
+        var foregroundWindow = GetForegroundWindow();
+        if (foregroundWindow == IntPtr.Zero)
+        {
+            return GetKeyboardLayout(0);
+        }
+
+        var threadId = GetWindowThreadProcessId(foregroundWindow, out _);
+        return GetKeyboardLayout(threadId);
+    }
+
+    private static bool IsShiftDown() => GetAsyncKeyState((int)KeyCode.Shift) < 0;
 
     public void Dispose()
     {
@@ -212,6 +298,8 @@ internal sealed class KeyboardHook : IDisposable
     }
 
     private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+    private readonly record struct ActiveMapping(KeyCode Target, bool? TargetShift);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct KeyboardData
@@ -285,6 +373,12 @@ internal sealed class KeyboardHook : IDisposable
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetKeyboardLayout(uint threadId);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int virtualKey);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern short VkKeyScanEx(char character, IntPtr keyboardLayout);
 
     [DllImport("imm32.dll")]
     private static extern IntPtr ImmGetContext(IntPtr windowHandle);
