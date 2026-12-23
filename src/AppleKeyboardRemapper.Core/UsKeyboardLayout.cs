@@ -2,6 +2,58 @@ namespace AppleKeyboardRemapper.Core;
 
 public static class UsKeyboardLayout
 {
+    private static readonly IReadOnlyDictionary<KeyCode, (char Unshifted, char Shifted)> KeyToCharacter =
+        new Dictionary<KeyCode, (char, char)>
+        {
+            [KeyCode.D1] = ('1', '!'),
+            [KeyCode.D2] = ('2', '@'),
+            [KeyCode.D3] = ('3', '#'),
+            [KeyCode.D4] = ('4', '$'),
+            [KeyCode.D5] = ('5', '%'),
+            [KeyCode.D6] = ('6', '^'),
+            [KeyCode.D7] = ('7', '&'),
+            [KeyCode.D8] = ('8', '*'),
+            [KeyCode.D9] = ('9', '('),
+            [KeyCode.D0] = ('0', ')'),
+            [KeyCode.A] = ('a', 'A'),
+            [KeyCode.B] = ('b', 'B'),
+            [KeyCode.C] = ('c', 'C'),
+            [KeyCode.D] = ('d', 'D'),
+            [KeyCode.E] = ('e', 'E'),
+            [KeyCode.F] = ('f', 'F'),
+            [KeyCode.G] = ('g', 'G'),
+            [KeyCode.H] = ('h', 'H'),
+            [KeyCode.I] = ('i', 'I'),
+            [KeyCode.J] = ('j', 'J'),
+            [KeyCode.K] = ('k', 'K'),
+            [KeyCode.L] = ('l', 'L'),
+            [KeyCode.M] = ('m', 'M'),
+            [KeyCode.N] = ('n', 'N'),
+            [KeyCode.O] = ('o', 'O'),
+            [KeyCode.P] = ('p', 'P'),
+            [KeyCode.Q] = ('q', 'Q'),
+            [KeyCode.R] = ('r', 'R'),
+            [KeyCode.S] = ('s', 'S'),
+            [KeyCode.T] = ('t', 'T'),
+            [KeyCode.U] = ('u', 'U'),
+            [KeyCode.V] = ('v', 'V'),
+            [KeyCode.W] = ('w', 'W'),
+            [KeyCode.X] = ('x', 'X'),
+            [KeyCode.Y] = ('y', 'Y'),
+            [KeyCode.Z] = ('z', 'Z'),
+            [KeyCode.Minus] = ('-', '_'),
+            [KeyCode.Equals] = ('=', '+'),
+            [KeyCode.LeftBracket] = ('[', '{'),
+            [KeyCode.RightBracket] = (']', '}'),
+            [KeyCode.Backslash] = ('\\', '|'),
+            [KeyCode.Semicolon] = (';', ':'),
+            [KeyCode.Quote] = ('\'', '"'),
+            [KeyCode.Backtick] = ('`', '~'),
+            [KeyCode.Comma] = (',', '<'),
+            [KeyCode.Period] = ('.', '>'),
+            [KeyCode.Slash] = ('/', '?')
+        };
+
     private static readonly IReadOnlyDictionary<uint, KeyCode> ScanCodeToVirtualKey =
         new Dictionary<uint, KeyCode>
         {
@@ -62,6 +114,18 @@ public static class UsKeyboardLayout
         }
 
         keyCode = default;
+        return false;
+    }
+
+    public static bool TryGetCharacter(KeyCode keyCode, bool isShifted, out char character)
+    {
+        if (KeyToCharacter.TryGetValue(keyCode, out var characters))
+        {
+            character = isShifted ? characters.Shifted : characters.Unshifted;
+            return true;
+        }
+
+        character = default;
         return false;
     }
 }
