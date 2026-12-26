@@ -1,4 +1,4 @@
-> **現在作成中です。**
+
 
 # Apple Keyboard Remapper for Windows
 
